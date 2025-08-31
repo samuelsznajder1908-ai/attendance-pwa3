@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Attendance Tracker</title>
+
+  <!-- PWA -->
+  <meta name="theme-color" content="#0b0b12">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <style>
+    :root {
+      --bg: #0b0b12;
+      --bg-soft: #111421;
+      --panel: #151a2b;
+      --text: #e9f0ff;
+      --muted: #9fb0cc;
+      --accent: #b6ff97;
+      --danger: #ff6b6b;
+      --warning: #ffd166;
+      --ok: #00d1b2;
+      --border: #242b3e;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f8fafc;
+        --bg-soft: #f1f5f9;
+        --panel: #ffffff;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #2f855a;
+        --danger: #e11d48;
+        --warning: #b45309;
+        --ok: #059669;
+        --border: #e2e8f0;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: linear-gradient(180deg, var(--bg), rgba(0,0,0,0));
+      backdrop-filter: blur(6px);
+      padding: 16px;
+    }
+    .wrap { padding: 12px 16px 120px; max-width: 900px; margin: 0 auto; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+    }
+    .pill {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 14px;
+      color: var(--muted);
+      display: inline-flex; gap: 8px; align-items: center;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: var(--bg-soft);
+      padding: 10px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary { background: var(--accent); color: #0b0b12; border-color: transparent; }
+    .btn.danger { background: var(--danger); color: #fff; border-color: transparent; }
+    .btn.ghost { background: transparent; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 12px; color: var(--muted); }
+    input[type="date"], input[type="number"], input[type="text"], textarea, select {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 15px;
+      outline: none;
+      width: 100%;
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    .grid { display: grid; gap: 12px; }
+    .grid.cols-2 { grid-template-columns: 1fr 1fr; }
+    @media (max-width: 720px) { .grid.cols-2 { grid-template-columns: 1fr; } }
+    .subject-row {
+      display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center;
+      padding: 10px 12px; border-bottom: 1px dashed var(--border);
+    }
+    .status { display: flex; gap: 8px; }
+    .chip {
+      padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--bg-soft);
+      cursor: pointer;
+    }
+    .chip.active { background: var(--accent); color: #0b0b12; border-color: transparent; }
+    .chip.excused.active { background: var(--warning); color: #0b0b12; }
+    .chip.unexcused.active { background: var(--danger); color: #fff; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .stat { padding: 10px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); }
+    .stat h3 { margin: 4px 0; font-size: 18px; }
+    .stat p { margin: 0; color: var(--muted); font-size: 12px; }
+    .danger-text { color: var(--danger); font-weight: 700; }
+    .ok-text { color: var(--ok); font-weight: 700; }
+    footer {
+      position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg);
+      border-top: 1px solid var(--border); padding: 10px 12px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="row" style="justify-content: space-between;">
+        <div class="row" style="gap: 10px;">
+          <img src="icons/icon-192.png" width="28" height="28" alt="" style="border-radius:8px;">
+          <div>
+            <div class="pill">Attendance Tracker PWA</div>
+            <div style="font-weight: 800; font-size: 22px;">Twoja frekwencja – dziennik</div>
+          </div>
+        </div>
+        <button id="installBtn" class="btn hidden">➕ Zainstaluj</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap grid" style="gap: 14px;">
+    <div class="card">
+      <div class="grid cols-2">
+        <div class="field">
+          <label>Data</label>
+          <input type="date" id="datePicker">
+        </div>
+        <div class="field">
+          <label>Limit nieusprawiedliwionych (%) – domyślnie 25%</label>
+          <input type="number" id="limitInput" min="0" max="100" step="1" placeholder="25">
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn primary" id="markDayBtn">✔️ Zaznacz: byłem w szkole tego dnia (auto P)</button>
+        <button class="btn" id="clearDayBtn">🧹 Wyczyść ten dzień</button>
+        <button class="btn ghost" id="copyDayBtn">📋 Skopiuj ustawienia z poprzedniego dnia</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content: space-between;">
+        <strong>Przedmioty</strong>
+        <div class="row">
+          <button class="btn" id="manageBtn">⚙️ Zarządzaj</button>
+          <button class="btn" id="exportBtn">⬇️ Export</button>
+          <input type="file" id="importFile" accept="application/json" class="hidden">
+          <button class="btn" id="importBtn">⬆️ Import</button>
+        </div>
+      </div>
+      <div id="subjectsList"></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <h3 id="totalLessons">0</h3>
+        <p>Łącznie lekcji (zapisane dni × przedmioty)</p>
+      </div>
+      <div class="stat">
+        <h3 id="presentPct">0%</h3>
+        <p>Obecność</p>
+      </div>
+      <div class="stat">
+        <h3 id="excusedPct">0%</h3>
+        <p>Nieobecność – usprawiedliwione</p>
+      </div>
+      <div class="stat">
+        <h3 id="unexcusedPct">0%</h3>
+        <p>Nieobecność – nieusprawiedliwione</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="wrap row" style="justify-content: space-between;">
+      <div id="limitWarn" class="pill">Limit nieusprawiedliwionych: 25%</div>
+      <div class="row" style="gap:8px;">
+        <button class="btn" id="addSubjectsFast">➕ Dodaj 121 wierszy (S1..S121)</button>
+        <button class="btn" id="bulkImportBtn">📥 Wklej listę przedmiotów</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Zarządzanie przedmiotami (modal prosty) -->
+  <div id="managePanel" class="card hidden" style="position:fixed; inset: 10% 5% auto 5%; max-width:800px; margin:0 auto;">
+    <div class="row" style="justify-content: space-between; margin-bottom:8px;">
+      <strong>Przedmioty – zarządzanie</strong>
+      <button class="btn" id="closeManage">✖</button>
+    </div>
+    <div class="grid cols-2">
+      <div class="field">
+        <label>Dodaj przedmiot</label>
+        <div class="row">
+          <input type="text" id="subjectInput" placeholder="np. Matematyka">
+          <button class="btn" id="addSubjectBtn">Dodaj</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Usuń ostatni</label>
+        <button class="btn danger" id="removeLastBtn">Usuń</button>
+      </div>
+    </div>
+    <div class="field" style="margin-top:10px;">
+      <label>Wklej listę przedmiotów (po jednym w wierszu)</label>
+      <textarea id="bulkTextarea" placeholder="Polski\nMatematyka\n..."></textarea>
+      <div class="row"><button class="btn" id="bulkApplyBtn">Zastąp listę</button></div>
+    </div>
+  </div>
+
+  <script>
+    // --- Storage helpers ---
+    const LS_SUBJECTS = 'att_subjects';
+    const LS_ATT = 'att_records';
+    const LS_LIMIT = 'att_limit';
+
+    function loadSubjects() {
+      const raw = localStorage.getItem(LS_SUBJECTS);
+      return raw ? JSON.parse(raw) : [];
+    }
+    function saveSubjects(arr) {
+      localStorage.setItem(LS_SUBJECTS, JSON.stringify(arr));
+    }
+    function loadAttendance() {
+      const raw = localStorage.getItem(LS_ATT);
+      return raw ? JSON.parse(raw) : {};
+    }
+    function saveAttendance(obj) {
+      localStorage.setItem(LS_ATT, JSON.stringify(obj));
+    }
+    function loadLimit() {
+      const v = localStorage.getItem(LS_LIMIT);
+      return v ? parseInt(v, 10) : 25;
+    }
+    function saveLimit(n) {
+      localStorage.setItem(LS_LIMIT, String(n));
+    }
+
+    // --- UI elements ---
+    const subjectsList = document.getElementById('subjectsList');
+    const datePicker = document.getElementById('datePicker');
+    const markDayBtn = document.getElementById('markDayBtn');
+    const clearDayBtn = document.getElementById('clearDayBtn');
+    const copyDayBtn = document.getElementById('copyDayBtn');
+    const presentPctEl = document.getElementById('presentPct');
+    const excusedPctEl = document.getElementById('excusedPct');
+    const unexcusedPctEl = document.getElementById('unexcusedPct');
+    const totalLessonsEl = document.getElementById('totalLessons');
+    const limitWarn = document.getElementById('limitWarn');
+    const limitInput = document.getElementById('limitInput');
+    const addSubjectsFast = document.getElementById('addSubjectsFast');
+    const bulkImportBtn = document.getElementById('bulkImportBtn');
+    const importBtn = document.getElementById('importBtn');
+    const importFile = document.getElementById('importFile');
+    const exportBtn = document.getElementById('exportBtn');
+    const manageBtn = document.getElementById('manageBtn');
+    const managePanel = document.getElementById('managePanel');
+    const closeManage = document.getElementById('closeManage');
+    const subjectInput = document.getElementById('subjectInput');
+    const addSubjectBtn = document.getElementById('addSubjectBtn');
+    const removeLastBtn = document.getElementById('removeLastBtn');
+    const bulkTextarea = document.getElementById('bulkTextarea');
+    const bulkApplyBtn = document.getElementById('bulkApplyBtn');
+    const installBtn = document.getElementById('installBtn');
+
+    // --- State ---
+    let subjects = loadSubjects();
+    let attendance = loadAttendance();
+    let attLimit = loadLimit();
+    let deferredPrompt = null;
+
+    // Initialize date
+    const todayStr = new Date().toISOString().slice(0,10);
+    datePicker.value = todayStr;
+
+    // --- PWA install prompt handling ---
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.classList.remove('hidden');
+    });
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.classList.add('hidden');
+    });
+
+    // --- Service worker ---
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js');
+      });
+    }
+
+    // --- Helpers ---
+    function ensureDay(dateStr) {
+      if (!attendance[dateStr]) {
+        attendance[dateStr] = {}; // empty means nothing set yet
+        saveAttendance(attendance);
+      }
+    }
+    function markWholeDayPresent(dateStr) {
+      ensureDay(dateStr);
+      for (let i = 0; i < subjects.length; i++) {
+        attendance[dateStr][i] = 'P'; // Present
+      }
+      saveAttendance(attendance);
+      renderSubjectsFor(dateStr);
+      updateStats();
+    }
+    function clearDay(dateStr) {
+      delete attendance[dateStr];
+      saveAttendance(attendance);
+      renderSubjectsFor(dateStr);
+      updateStats();
+    }
+    function copyFromPrevDay(dateStr) {
+      // find previous day that exists
+      const dates = Object.keys(attendance).sort();
+      const idx = dates.indexOf(dateStr);
+      const prev = idx > 0 ? dates[idx-1] : dates.filter(d => d < dateStr).pop();
+      if (!prev) return;
+      attendance[dateStr] = {...attendance[prev]};
+      saveAttendance(attendance);
+      renderSubjectsFor(dateStr);
+      updateStats();
+    }
+    function setStatus(dateStr, subjectIndex, status) {
+      ensureDay(dateStr);
+      attendance[dateStr][subjectIndex] = status;
+      saveAttendance(attendance);
+      updateStats();
+    }
+
+    function renderSubjectsFor(dateStr) {
+      subjectsList.innerHTML = '';
+      if (!subjects.length) {
+        const empty = document.createElement('div');
+        empty.className = 'pill';
+        empty.textContent = 'Brak przedmiotów – dodaj je poniżej';
+        subjectsList.appendChild(empty);
+        return;
+      }
+      const day = attendance[dateStr] || {};
+      subjects.forEach((name, i) => {
+        const row = document.createElement('div');
+        row.className = 'subject-row';
+        const left = document.createElement('div');
+        left.textContent = name;
+        const right = document.createElement('div');
+        right.className = 'status';
+
+        ['P','E','U'].forEach(code => {
+          const btn = document.createElement('button');
+          btn.className = 'chip ' + (code==='E'?'excused': code==='U'?'unexcused':'');
+          btn.textContent = code==='P' ? 'Obecny' : (code==='E' ? 'Uspraw.' : 'Nieusp.');
+          if (day[i] === code) btn.classList.add('active');
+          btn.addEventListener('click', () => {
+            // toggle: if clicking active -> unset
+            if (day[i] === code) {
+              delete day[i];
+              setStatus(dateStr, i, undefined);
+              btn.classList.remove('active');
+              renderSubjectsFor(dateStr);
+            } else {
+              setStatus(dateStr, i, code);
+              renderSubjectsFor(dateStr);
+            }
+          });
+          right.appendChild(btn);
+        });
+
+        row.appendChild(left);
+        row.appendChild(right);
+        subjectsList.appendChild(row);
+      });
+    }
+
+    function updateStats() {
+      const dates = Object.keys(attendance);
+      let total = 0, present = 0, excused = 0, unexcused = 0;
+      dates.forEach(d => {
+        const day = attendance[d] || {};
+        // count only subjects that have any status set for this day;
+        // if user oznaczył dzień jako 'byłem' (auto P), wszystkie będą miały 'P'
+        for (let i = 0; i < subjects.length; i++) {
+          if (day[i]) {
+            total++;
+            if (day[i] === 'P') present++;
+            else if (day[i] === 'E') excused++;
+            else if (day[i] === 'U') unexcused++;
+          }
+        }
+      });
+      totalLessonsEl.textContent = total;
+      function pct(x) { return total ? Math.round((x/total)*1000)/10 : 0; }
+      presentPctEl.textContent = pct(present) + '%';
+      excusedPctEl.textContent = pct(excused) + '%';
+      unexcusedPctEl.textContent = pct(unexcused) + '%';
+
+      const over = pct(unexcused) > attLimit;
+      limitWarn.innerHTML = `Limit nieusprawiedliwionych: ${attLimit}% ` + (over ? `<span class="danger-text">⛔ PRZEKROCZONY</span>` : `<span class="ok-text">✓ OK</span>`);
+    }
+
+    function renderLimit() {
+      limitInput.value = attLimit;
+      updateStats();
+    }
+
+    // --- Events ---
+    datePicker.addEventListener('change', () => renderSubjectsFor(datePicker.value));
+    markDayBtn.addEventListener('click', () => markWholeDayPresent(datePicker.value));
+    clearDayBtn.addEventListener('click', () => { if(confirm('Wyczyścić ten dzień?')) clearDay(datePicker.value); });
+    copyDayBtn.addEventListener('click', () => copyFromPrevDay(datePicker.value));
+
+    addSubjectsFast.addEventListener('click', () => {
+      if (!confirm('Dodać 121 przedmiotów (S1..S121) i zastąpić obecną listę?')) return;
+      subjects = Array.from({length:121}, (_,i)=>`Przedmiot ${i+1}`);
+      saveSubjects(subjects);
+      renderSubjectsFor(datePicker.value);
+      updateStats();
+    });
+
+    bulkImportBtn.addEventListener('click', () => {
+      managePanel.classList.remove('hidden');
+    });
+
+    manageBtn.addEventListener('click', () => {
+      managePanel.classList.remove('hidden');
+      bulkTextarea.value = subjects.join('\n');
+    });
+    closeManage.addEventListener('click', () => managePanel.classList.add('hidden'));
+
+    addSubjectBtn.addEventListener('click', () => {
+      const v = subjectInput.value.trim();
+      if (!v) return;
+      subjects.push(v);
+      subjectInput.value='';
+      saveSubjects(subjects);
+      renderSubjectsFor(datePicker.value);
+      updateStats();
+    });
+    removeLastBtn.addEventListener('click', () => {
+      subjects.pop();
+      saveSubjects(subjects);
+      renderSubjectsFor(datePicker.value);
+      updateStats();
+    });
+    bulkApplyBtn.addEventListener('click', () => {
+      const lines = bulkTextarea.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+      subjects = lines;
+      saveSubjects(subjects);
+      renderSubjectsFor(datePicker.value);
+      updateStats();
+      alert('Zastąpiono listę przedmiotów ('+subjects.length+')');
+    });
+
+    limitInput.addEventListener('change', () => {
+      const v = parseInt(limitInput.value || '25', 10);
+      attLimit = isNaN(v) ? 25 : Math.max(0, Math.min(100, v));
+      saveLimit(attLimit);
+      renderLimit();
+    });
+
+    exportBtn.addEventListener('click', () => {
+      const data = {
+        subjects,
+        attendance,
+        limit: attLimit
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'attendance-backup.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+    importBtn.addEventListener('click', () => importFile.click());
+    importFile.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          subjects = data.subjects || [];
+          attendance = data.attendance || {};
+          attLimit = data.limit ?? 25;
+          saveSubjects(subjects);
+          saveAttendance(attendance);
+          saveLimit(attLimit);
+          renderLimit();
+          renderSubjectsFor(datePicker.value);
+          updateStats();
+          alert('Zaimportowano dane.');
+        } catch (err) {
+          alert('Błędny plik.');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // Initial render
+    renderLimit();
+    renderSubjectsFor(datePicker.value);
+    updateStats();
+  </script>
+</body>
+</html>
